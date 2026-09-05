@@ -1,9 +1,11 @@
 package com.example.scheduleapp.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,52 +25,62 @@ fun WeekHeader(
     days: List<DayTab>,
     onDaySelected: (DayTab) -> Unit
 ) {
-    // Скролл-состояние для горизонтальной прокрутки дней
-    val scrollState = rememberScrollState()
-
-    Row(
+    // Общий большой контейнер-овал на всю ширину
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
-        days.forEach { day ->
-            // Выбираем цвет в зависимости от того, выбран ли этот день
-            val containerColor = if (day.isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp), // Внутренний отступ от края большой капсулы
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            days.forEach { day ->
+                val isSelected = day.isSelected
 
-            val contentColor = if (day.isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
+                // Если день выбран, заливаем его мини-овалом primary-цвета
+                val backgroundModifier = if (isSelected) {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable { onDaySelected(day) }
+                }
 
-            Surface(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable { onDaySelected(day) },
-                color = containerColor,
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                val contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .clickable { onDaySelected(day) }
+                        .then(backgroundModifier)
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = day.dayName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = contentColor
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = day.dateText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = day.dayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor
+                        )
+                        Text(
+                            text = day.dateText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor
+                        )
+                    }
                 }
             }
         }
