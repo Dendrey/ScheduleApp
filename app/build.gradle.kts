@@ -55,6 +55,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     implementation (libs.retrofit) // Подключаем саму библиотеку Retrofit
-    implementation (libs.converter.gson) // Подключаем конвертер для работы с JSON
+    implementation(libs.converter.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
 }
