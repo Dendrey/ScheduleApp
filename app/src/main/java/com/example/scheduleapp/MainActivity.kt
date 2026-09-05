@@ -11,9 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.scheduleapp.ui.ScheduleList
+import com.example.scheduleapp.ui.mapToScheduleItems
 import com.example.scheduleapp.ui.theme.ScheduleAppTheme // Тут будет импорт вашей темы
 import com.example.scheduleapp.viewmodel.ScheduleState
 import com.example.scheduleapp.viewmodel.ScheduleViewModel
+import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,7 +25,9 @@ class MainActivity : ComponentActivity() {
             // ВашаТемаTheme - название зависит от имени проекта (оставьте то, что было сгенерировано)
             ScheduleAppTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     ScheduleScreen()
@@ -53,8 +58,21 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                 Text(text = "Ошибка: ${currentState.message}", color = MaterialTheme.colorScheme.error)
             }
             is ScheduleState.Success -> {
-                // Если всё успешно, просто выведем количество дней на экран для проверки
-                Text(text = "Успешно! Дней в расписании: ${currentState.schedule.days.size}")
+                // Берем расписание на первый день (индекс 0) из списка дней, которые пришли с сервера
+                val firstDayLessons = currentState.schedule.days.firstOrNull()?.lessons ?: emptyList()
+
+                // Превращаем сырые данные в элементы UI с перерывами
+                val uiItems = mapToScheduleItems(firstDayLessons)
+
+                // Временно поставим жесткое время, чтобы протестировать подсветку "активной" пары
+                // Попробуйте менять время, чтобы увидеть, как подсвечиваются разные карточки!
+                val fakeCurrentTime = LocalTime.of(11, 0) // 11:00 утра
+
+                ScheduleList(
+                    scheduleItems = uiItems,
+                    currentTime = fakeCurrentTime
+                    // В будущем заменим на LocalTime.now()
+                )
             }
         }
     }
