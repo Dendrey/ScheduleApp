@@ -12,7 +12,10 @@ import kotlinx.coroutines.launch
 // 1. Описываем три возможных состояния экрана
 sealed interface ScheduleState {
     object Loading : ScheduleState
-    data class Success(val schedule: ScheduleResponse) : ScheduleState
+    data class Success(
+        val schedule: ScheduleResponse,
+        val selectedDate: String
+    ) : ScheduleState
     data class Error(val message: String) : ScheduleState
 }
 
@@ -35,12 +38,23 @@ class ScheduleViewModel : ViewModel() {
             try {
                 // Пытаемся скачать данные...
                 val response = Network.api.getSchedule(groupId, date)
+                // При успешной загрузке по умолчанию выбираем первый день из тех, что прислал сервер
+                val firstAvailableDate = response.days.firstOrNull()?.date ?: date
                 // Если получилось — передаем данные в состояние Успеха!
-                _state.value = ScheduleState.Success(response)
+                _state.value = ScheduleState.Success(response, firstAvailableDate)
             } catch (e: Exception) {
                 // Если пропал интернет или другая ошибка — ловим её
                 _state.value = ScheduleState.Error(e.localizedMessage ?: "Произошла неизвестная ошибка")
             }
+        }
+    }
+
+    // Новая функция: пользователь кликнул на другой день в верхней панели
+    fun selectDate(newDate: String) {
+        val currentState = _state.value
+        if (currentState is ScheduleState.Success) {
+            // Перезаписываем только выбранную дату, не перекачивая заново весь JSON
+            _state.value = currentState.copy(selectedDate = newDate)
         }
     }
 }

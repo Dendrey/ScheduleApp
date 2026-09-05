@@ -11,12 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.scheduleapp.ui.DayTab
 import com.example.scheduleapp.ui.ScheduleList
+import com.example.scheduleapp.ui.WeekHeader
 import com.example.scheduleapp.ui.mapToScheduleItems
 import com.example.scheduleapp.ui.theme.ScheduleAppTheme // Тут будет импорт вашей темы
 import com.example.scheduleapp.viewmodel.ScheduleState
 import com.example.scheduleapp.viewmodel.ScheduleViewModel
-import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,40 +40,78 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
-    // Подписываемся на изменения состояния
     val state by viewModel.state.collectAsState()
 
-    // Запускаем скачивание один раз при открытии экрана
-    // Дату пока захардкодим на ту, что была в вашем примере (7 сентября 2026)
     LaunchedEffect(Unit) {
         viewModel.fetchSchedule(groupId = "44964", date = "2026-9-7")
     }
 
-    // В зависимости от текущего состояния рисуем разный интерфейс
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxSize()) {
         when (val currentState = state) {
             is ScheduleState.Loading -> {
-                CircularProgressIndicator() // Крутилка загрузки
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
             is ScheduleState.Error -> {
-                Text(text = "Ошибка: ${currentState.message}", color = MaterialTheme.colorScheme.error)
+                Text(
+                    text = "Ошибка: ${currentState.message}",
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             }
             is ScheduleState.Success -> {
-                // Берем расписание на первый день (индекс 0) из списка дней, которые пришли с сервера
-                val firstDayLessons = currentState.schedule.days.firstOrNull()?.lessons ?: emptyList()
+                // Превращаем дни из ответа сервера в наши DayTab для верхней панели
+                val dayTabs = currentState.schedule.days.map { day ->
+                    // Превращаем дату из "2026-09-07" в более короткую для вида "07.09"
+                    val parts = day.date.split("-")
+                    val shortDate = if (parts.size == 3) "${parts[2]}.${parts[1]}" else day.date
 
-                // Превращаем сырые данные в элементы UI с перерывами
-                val uiItems = mapToScheduleItems(firstDayLessons)
+                    // Красивое название дня недели по цифре (weekday: 1 = Пн, 2 = Вт и т.д.)
+                    val dayName = when (day.weekday) {
+                        1 -> "Пн"
+                        2 -> "Вт"
+                        3 -> "Ср"
+                        4 -> "Чт"
+                        5 -> "Пт"
+                        6 -> "Сб"
+                        7 -> "Вс"
+                        else -> "День"
+                    }
 
-                // Временно поставим жесткое время, чтобы протестировать подсветку "активной" пары
-                // Попробуйте менять время, чтобы увидеть, как подсвечиваются разные карточки!
-                val fakeCurrentTime = LocalTime.of(11, 0) // 11:00 утра
+                    DayTab(
+                        dayName = dayName,
+                        dateText = shortDate,
+                        fullDateString = day.date,
+                        isSelected = (day.date == currentState.selectedDate)
+                    )
+                }
 
-                ScheduleList(
-                    scheduleItems = uiItems,
-                    currentTime = fakeCurrentTime
-                    // В будущем заменим на LocalTime.now()
-                )
+                // Ищем расписание именно для выбранного дня
+                val selectedDayData = currentState.schedule.days.find { it.date == currentState.selectedDate }
+                val rawLessons = selectedDayData?.lessons ?: emptyList()
+                val uiItems = mapToScheduleItems(rawLessons)
+
+                // Верстка экрана: сверху панель дней, ниже — список пар
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Верхняя панель с днями
+                    WeekHeader(
+                        days = dayTabs,
+                        onDaySelected = { clickedTab ->
+                            viewModel.selectDate(clickedTab.fullDateString)
+                        }
+                    )
+
+                    // Разделитель (опционально, для красоты)
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+
+                    // Список пар выбранного дня
+                    // (Тестовое время оставим 11:00, чтобы проверить подсветку)
+                    val fakeCurrentTime = java.time.LocalTime.of(11, 0)
+
+                    ScheduleList(
+                        scheduleItems = uiItems,
+                        currentTime = fakeCurrentTime
+                    )
+                }
             }
         }
     }
