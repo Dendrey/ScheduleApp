@@ -26,12 +26,16 @@ class MainActivity : ComponentActivity() {
             // ВашаТемаTheme - название зависит от имени проекта (оставьте то, что было сгенерировано)
             ScheduleAppTheme {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding(),
+                    modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    ScheduleScreen()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding() // Отступ теперь внутри фона темы
+                    ) {
+                        ScheduleScreen()
+                    }
                 }
             }
         }
@@ -41,9 +45,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
+    val currentDate = java.time.LocalDate.now()
+    val dateString = "${currentDate.year}-${currentDate.monthValue}-${currentDate.dayOfMonth}"
 
     LaunchedEffect(Unit) {
-        viewModel.fetchSchedule(groupId = "44964", date = "2026-9-7")
+        viewModel.fetchSchedule(groupId = "44964", date = dateString)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
