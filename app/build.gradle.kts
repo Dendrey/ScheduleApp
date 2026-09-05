@@ -57,4 +57,5 @@ dependencies {
     implementation (libs.retrofit) // Подключаем саму библиотеку Retrofit
     implementation(libs.converter.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 }
