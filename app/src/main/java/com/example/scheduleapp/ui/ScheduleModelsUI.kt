@@ -31,10 +31,17 @@ fun mapToScheduleItems(dataLessons: List<DataLesson>): List<ScheduleItem> {
 
     // 1. Превращаем классы сервера в классы экрана, парсим время
     val uiLessons = dataLessons.map { lesson ->
+        val aud = lesson.auditories?.firstOrNull()
+        val auditoryText = if (aud != null) {
+            val buildingName = aud.building.abbr.ifEmpty { aud.building.name }
+            "$buildingName, ${aud.name}"
+        } else {
+            "Без аудитории"
+        }
         ScheduleItem.Lesson(
             subject = lesson.subject,
             type = lesson.typeObj.name,
-            auditory = lesson.auditories?.firstOrNull()?.name ?: "Без аудитории",
+            auditory = auditoryText,
             teacher = lesson.teachers?.firstOrNull()?.fullName ?: "Без преподавателя",
             startTime = LocalTime.parse(lesson.timeStart),
             endTime = LocalTime.parse(lesson.timeEnd)

@@ -112,10 +112,11 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                     // Список пар выбранного дня
                     // (Тестовое время оставим 11:00, чтобы проверить подсветку)
                     val fakeCurrentTime = java.time.LocalTime.of(11, 0)
+                    val currentTime = java.time.LocalTime.now() // Вместо LocalTime.of(11, 0)
 
                     ScheduleList(
                         scheduleItems = uiItems,
-                        currentTime = fakeCurrentTime
+                        currentTime = currentTime
                     )
                 }
             }
