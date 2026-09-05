@@ -38,10 +38,16 @@ class ScheduleViewModel : ViewModel() {
             try {
                 // Пытаемся скачать данные...
                 val response = Network.api.getSchedule(groupId, date)
-                // При успешной загрузке по умолчанию выбираем первый день из тех, что прислал сервер
-                val firstAvailableDate = response.days.firstOrNull()?.date ?: date
+
+                // Проверим, есть ли сегодня в полученных днях или в диапазоне недели
+                val todayStr = java.time.LocalDate.now().toString()
+                val matchToday = response.days.any { it.date == todayStr }
+
+                // Если сегодня есть в ответе — выбираем его, иначе первый доступный день
+                val defaultDate = if (matchToday) todayStr else (response.days.firstOrNull()?.date ?: date)
+
                 // Если получилось — передаем данные в состояние Успеха!
-                _state.value = ScheduleState.Success(response, firstAvailableDate)
+                _state.value = ScheduleState.Success(response, defaultDate)
             } catch (e: Exception) {
                 // Если пропал интернет или другая ошибка — ловим её
                 _state.value = ScheduleState.Error(e.localizedMessage ?: "Произошла неизвестная ошибка")

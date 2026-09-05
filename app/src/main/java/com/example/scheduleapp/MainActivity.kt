@@ -65,14 +65,26 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                 )
             }
             is ScheduleState.Success -> {
-                // Превращаем дни из ответа сервера в наши DayTab для верхней панели
-                val dayTabs = currentState.schedule.days.map { day ->
-                    // Превращаем дату из "2026-09-07" в более короткую для вида "07.09"
-                    val parts = day.date.split("-")
-                    val shortDate = if (parts.size == 3) "${parts[2]}.${parts[1]}" else day.date
+                // 1. Парсим дату начала недели
+                val startDateStr = currentState.schedule.week.dateStart.replace(".", "-")
+                val weekStartDate = try {
+                    java.time.LocalDate.parse(startDateStr)
+                } catch (e: Exception) {
+                    java.time.LocalDate.now()
+                }
 
-                    // Красивое название дня недели по цифре (weekday: 1 = Пн, 2 = Вт и т.д.)
-                    val dayName = when (day.weekday) {
+                // 2. Создаем словарь (Map) существующих дней с сервера для быстрого поиска по дате
+                // Ключ — строка даты ("2026-09-07"), Значение — объект Day со списком пар
+                val serverDaysMap = currentState.schedule.days.associateBy { it.date }
+
+                // 3. Строим единый список всех 7 дней недели (Пн–Вс)
+                val dayTabs = (0..6).map { index ->
+                    val currentLocalDate = weekStartDate.plusDays(index.toLong())
+                    val apiDateStr = currentLocalDate.toString() // "2026-09-07"
+
+                    val shortDate = "${currentLocalDate.dayOfMonth.toString().padStart(2, '0')}.${currentLocalDate.monthValue.toString().padStart(2, '0')}"
+
+                    val dayName = when (index + 1) {
                         1 -> "Пн"
                         2 -> "Вт"
                         3 -> "Ср"
@@ -80,25 +92,24 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                         5 -> "Пт"
                         6 -> "Сб"
                         7 -> "Вс"
-                        else -> "День"
+                        else -> ""
                     }
 
                     DayTab(
                         dayName = dayName,
                         dateText = shortDate,
-                        fullDateString = day.date,
-                        isSelected = (day.date == currentState.selectedDate)
+                        fullDateString = apiDateStr,
+                        isSelected = (apiDateStr == currentState.selectedDate)
                     )
                 }
 
-                // Ищем расписание именно для выбранного дня
-                val selectedDayData = currentState.schedule.days.find { it.date == currentState.selectedDate }
+                // 4. Достаем пары для выбранного дня. Если сервера нет в map, вернется null -> список пар будет пустым.
+                val selectedDayData = serverDaysMap[currentState.selectedDate]
                 val rawLessons = selectedDayData?.lessons ?: emptyList()
                 val uiItems = mapToScheduleItems(rawLessons)
 
-                // Верстка экрана: сверху панель дней, ниже — список пар
+                // Верстка экрана...
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Верхняя панель с днями
                     WeekHeader(
                         days = dayTabs,
                         onDaySelected = { clickedTab ->
@@ -106,14 +117,9 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                         }
                     )
 
-                    // Разделитель (опционально, для красоты)
                     Divider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
-                    // Список пар выбранного дня
-                    // (Тестовое время оставим 11:00, чтобы проверить подсветку)
-                    val fakeCurrentTime = java.time.LocalTime.of(11, 0)
-                    val currentTime = java.time.LocalTime.now() // Вместо LocalTime.of(11, 0)
-
+                    val currentTime = java.time.LocalTime.now()
                     ScheduleList(
                         scheduleItems = uiItems,
                         currentTime = currentTime
