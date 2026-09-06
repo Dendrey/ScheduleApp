@@ -6,5 +6,6 @@ data class UserSettings(
     val showDatesUnderDays: Boolean = true, // Показывать ли даты 07.09 под Пн, Вт
     // Сюда потом добавим val isDarkTheme: Boolean и т.д.
     val cachedDaysNumber: Int = 30,
-    val refreshPeriodDays: Int = 1
+    val refreshPeriodDays: Int = 1,
+    val showWeekButtons: Boolean = true
 )

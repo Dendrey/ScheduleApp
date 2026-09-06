@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.example.scheduleapp.data.UserSettings
+import okhttp3.internal.userAgent
 
 @Composable
 fun WeekHeader(
@@ -67,11 +69,14 @@ fun WeekHeader(
                             style = MaterialTheme.typography.labelSmall,
                             color = contentColor
                         )
-                        Text(
-                            text = day.dateText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = contentColor
-                        )
+                        val currentSettings = UserSettings()
+                        if (showDates) {
+                            Text(
+                                text = day.dateText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = contentColor
+                            )
+                        }
                     }
                 }
             }
