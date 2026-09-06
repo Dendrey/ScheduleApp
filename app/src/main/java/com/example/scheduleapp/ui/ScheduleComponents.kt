@@ -19,21 +19,34 @@ fun ScheduleList(
     currentTime: LocalTime,
     isTodaySelected: Boolean // для подсветки пар только на правильный день
 ) {
-    // LazyColumn - это умный список, который отрисовывает только то, что видно на экране
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(scheduleItems) { item ->
-            // Проверяем, идет ли этот элемент прямо сейчас
-            val isActive = isTodaySelected
-                    && !currentTime.isBefore(item.startTime)
-                    && currentTime.isBefore(item.endTime)
+    if (scheduleItems.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Пар нет, можно отдыхать! 🎉",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    } else {
+        // LazyColumn - это умный список, который отрисовывает только то, что видно на экране
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(scheduleItems) { item ->
+                // Проверяем, идет ли этот элемент прямо сейчас
+                val isActive = isTodaySelected
+                        && !currentTime.isBefore(item.startTime)
+                        && currentTime.isBefore(item.endTime)
 
-            when (item) {
-                is ScheduleItem.Lesson -> LessonCard(item, isActive)
-                is ScheduleItem.Break -> BreakCard(item, isActive)
+                when (item) {
+                    is ScheduleItem.Lesson -> LessonCard(item, isActive)
+                    is ScheduleItem.Break -> BreakCard(item, isActive)
+                }
             }
         }
     }
