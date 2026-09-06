@@ -1,15 +1,21 @@
 package com.example.scheduleapp.viewmodel
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.scheduleapp.data.Network
+import com.example.scheduleapp.data.ScheduleRepository
 import com.example.scheduleapp.data.ScheduleResponse
 import com.example.scheduleapp.data.UserSettings
 import com.example.scheduleapp.ui.DayTabModel
 import com.example.scheduleapp.ui.ScheduleItem
 import com.example.scheduleapp.ui.mapToScheduleItems
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -21,20 +27,27 @@ sealed interface ScheduleState {
         val dayTabs: List<DayTabModel>,       // Готовые кнопки дней
         val currentDayItems: List<ScheduleItem>,
         val settings: UserSettings,
-        val isTodaySelected: Boolean // для подсветки текущего занятия только не сегодня
+        val isTodaySelected: Boolean, // для подсветки текущего занятия только не сегодня
+        val isRefreshing: Boolean = false // Флаг для свайпа
     ) : ScheduleState
 
     data class Error(val message: String) : ScheduleState
 }
 
 // 2. Сам класс ViewModel
-class ScheduleViewModel : ViewModel() {
+class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = ScheduleRepository(application)
 
     // Внутренняя переменная, которую можем менять только мы внутри ViewModel
     private val _state = MutableStateFlow<ScheduleState>(ScheduleState.Loading)
 
     // Публичная переменная, которую будет "читать" наш UI (экран)
     val state: StateFlow<ScheduleState> = _state.asStateFlow()
+
+    // Канал для разовых событий (показ всплывающих ошибок без перекрытия экрана)
+    private val _userMessage = MutableSharedFlow<String>()
+    val userMessage: SharedFlow<String> = _userMessage.asSharedFlow()
 
     // Имитируем хранилище настроек (позже заменим на DataStore)
     private var currentSettings = UserSettings()
@@ -44,22 +57,34 @@ class ScheduleViewModel : ViewModel() {
     private var currentSelectedDate: String = LocalDate.now().toString()
 
     // Функция для загрузки данных
-    fun fetchSchedule() {
-        // Сразу ставим состояние загрузки
-        _state.value = ScheduleState.Loading
-
+    fun fetchSchedule(forceRefresh: Boolean = false) {
         // viewModelScope.launch запускает процесс в фоне, чтобы не заморозить экран
         viewModelScope.launch {
-            try {
-                // Берем группу из настроек! UI больше не знает про номер группы.
-                val response = Network.api.getSchedule(currentSettings.groupId, currentSelectedDate)
-                lastResponse = response
+            // Если это не свайп и у нас еще ничего не загружено — показываем общий Loading
+            if (_state.value !is ScheduleState.Success) {
+                _state.value = ScheduleState.Loading
+            } else if (forceRefresh) {
+                // Если это свайп, включаем индикатор свайпа
+                val current = _state.value as ScheduleState.Success
+                _state.value = current.copy(isRefreshing = true)
+            }
 
-                updateSuccessState() // Вызываем пересчет UI
-            } catch (e: Exception) {
-                // Если пропал интернет или другая ошибка — ловим её
-                _state.value =
-                    ScheduleState.Error(e.localizedMessage ?: "Произошла неизвестная ошибка")
+            val (response, errorMsg) = repository.getSchedule(
+                groupId = currentSettings.groupId,
+                date = currentSelectedDate,
+                forceRefresh = forceRefresh
+            )
+
+            // Если пришла ошибка сети, но у нас есть сохраненные данные — слаем всплывашку
+            if (errorMsg != null) {
+                _userMessage.emit(errorMsg)
+            }
+
+            if (response != null) {
+                lastResponse = response
+                updateSuccessState()
+            } else if (_state.value !is ScheduleState.Success) {
+                _state.value = ScheduleState.Error(errorMsg ?: "Ошибка загрузки")
             }
         }
     }
@@ -67,7 +92,7 @@ class ScheduleViewModel : ViewModel() {
     // Новая функция: пользователь кликнул на другой день в верхней панели
     fun selectDate(dateStr: String) {
         currentSelectedDate = dateStr
-        updateSuccessState()
+        fetchSchedule(forceRefresh = false)
     }
 
     // Вся та страшная логика, которая раньше была в MainActivity, теперь живет здесь!
