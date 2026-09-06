@@ -1,8 +1,6 @@
 package com.example.scheduleapp.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -13,17 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
-data class DayTab(
-    val dayName: String, // Например, "Пн"
-    val dateText: String,    // Например, "07.09"
-    val fullDateString: String, // "2026-09-07" для запроса к API
-    val isSelected: Boolean
-)
-
 @Composable
 fun WeekHeader(
-    days: List<DayTab>,
-    onDaySelected: (DayTab) -> Unit
+    days: List<DayTabModel>,
+    onDaySelected: (DayTabModel) -> Unit,
+    showDates: Boolean
 ) {
     // Общий большой контейнер-овал на всю ширину
     Surface(
