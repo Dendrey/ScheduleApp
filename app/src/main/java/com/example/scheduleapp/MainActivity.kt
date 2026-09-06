@@ -78,8 +78,9 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
 
                     // Список пар просто принимает готовый currentDayItems
                     ScheduleList(
-                        scheduleItems = currentState.currentDayItems,
-                        currentTime = currentTime
+                        scheduleItems = currentState.currentDayItems
+                        ,currentTime = currentTime
+                        ,isTodaySelected = currentState.isTodaySelected
                     )
                 }
             }

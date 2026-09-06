@@ -20,7 +20,8 @@ sealed interface ScheduleState {
     data class Success(
         val dayTabs: List<DayTabModel>,       // Готовые кнопки дней
         val currentDayItems: List<ScheduleItem>,
-        val settings: UserSettings
+        val settings: UserSettings,
+        val isTodaySelected: Boolean // для подсветки текущего занятия только не сегодня
     ) : ScheduleState
     data class Error(val message: String) : ScheduleState
 }
@@ -52,12 +53,6 @@ class ScheduleViewModel : ViewModel() {
                 // Берем группу из настроек! UI больше не знает про номер группы.
                 val response = Network.api.getSchedule(currentSettings.groupId, currentSelectedDate)
                 lastResponse = response
-
-                // Проверяем, есть ли сегодня в ответе, если нет - берем первый день
-                val matchToday = response.days.any { it.date == currentSelectedDate }
-                if (!matchToday) {
-                    currentSelectedDate = response.days.firstOrNull()?.date ?: currentSelectedDate
-                }
 
                 updateSuccessState() // Вызываем пересчет UI
             } catch (e: Exception) {
@@ -111,11 +106,16 @@ class ScheduleViewModel : ViewModel() {
         val rawLessons = selectedDayData?.lessons ?: emptyList()
         val uiItems = mapToScheduleItems(rawLessons) // Ваша функция генерации
 
+        // Проверяем, совпадает ли выбранный пользователем день с реальным "сегодня"
+        val todayStr = LocalDate.now().toString()
+        val isTodaySelected = (currentSelectedDate == todayStr)
+
         // 4. Отправляем всё это на экран!
         _state.value = ScheduleState.Success(
             dayTabs = dayTabs,
             currentDayItems = uiItems,
-            settings = currentSettings
+            settings = currentSettings,
+            isTodaySelected = isTodaySelected // <-- Передаем флаг экрану
         )
     }
 }

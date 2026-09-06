@@ -14,7 +14,11 @@ import java.time.Duration
 import java.time.LocalTime
 
 @Composable
-fun ScheduleList(scheduleItems: List<ScheduleItem>, currentTime: LocalTime) {
+fun ScheduleList(
+    scheduleItems: List<ScheduleItem>,
+    currentTime: LocalTime,
+    isTodaySelected: Boolean // для подсветки пар только на правильный день
+) {
     // LazyColumn - это умный список, который отрисовывает только то, что видно на экране
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -23,7 +27,9 @@ fun ScheduleList(scheduleItems: List<ScheduleItem>, currentTime: LocalTime) {
     ) {
         items(scheduleItems) { item ->
             // Проверяем, идет ли этот элемент прямо сейчас
-            val isActive = !currentTime.isBefore(item.startTime) && currentTime.isBefore(item.endTime)
+            val isActive = isTodaySelected
+                            && !currentTime.isBefore(item.startTime)
+                            && currentTime.isBefore(item.endTime)
 
             when (item) {
                 is ScheduleItem.Lesson -> LessonCard(item, isActive)
