@@ -87,7 +87,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                             }
                         )
 
-                        Divider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
                         val currentTime =
                             java.time.LocalTime.now() // В будущем тоже вынесем во ViewModel таймер
@@ -100,7 +100,8 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth()
+                            .align(Alignment.BottomCenter),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Button(onClick = { viewModel.previousWeek() }) { Text("<- Пред. неделя") }
