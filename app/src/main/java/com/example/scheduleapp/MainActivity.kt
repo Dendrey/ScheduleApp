@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize().statusBarsPadding()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
                     ) {
                         ScheduleScreen()
                     }
@@ -51,6 +53,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
             is ScheduleState.Loading -> {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
+
             is ScheduleState.Error -> {
                 Text(
                     text = "Ошибка: ${currentState.message}",
@@ -58,6 +61,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
+
             is ScheduleState.Success -> {
                 // Весь UI строится из готовых блоков!
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -74,13 +78,14 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
 
                     Divider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
-                    val currentTime = java.time.LocalTime.now() // В будущем тоже вынесем во ViewModel таймер
+                    val currentTime =
+                        java.time.LocalTime.now() // В будущем тоже вынесем во ViewModel таймер
 
                     // Список пар просто принимает готовый currentDayItems
                     ScheduleList(
-                        scheduleItems = currentState.currentDayItems
-                        ,currentTime = currentTime
-                        ,isTodaySelected = currentState.isTodaySelected
+                        scheduleItems = currentState.currentDayItems,
+                        currentTime = currentTime,
+                        isTodaySelected = currentState.isTodaySelected
                     )
                 }
             }

@@ -28,8 +28,8 @@ fun ScheduleList(
         items(scheduleItems) { item ->
             // Проверяем, идет ли этот элемент прямо сейчас
             val isActive = isTodaySelected
-                            && !currentTime.isBefore(item.startTime)
-                            && currentTime.isBefore(item.endTime)
+                    && !currentTime.isBefore(item.startTime)
+                    && currentTime.isBefore(item.endTime)
 
             when (item) {
                 is ScheduleItem.Lesson -> LessonCard(item, isActive)
@@ -41,7 +41,8 @@ fun ScheduleList(
 
 @Composable
 fun LessonCard(lesson: ScheduleItem.Lesson, isActive: Boolean) {
-    val cardColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val cardColor =
+        if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val borderColor = if (isActive) MaterialTheme.colorScheme.primary else Color.Transparent
 
     Card(
@@ -56,7 +57,10 @@ fun LessonCard(lesson: ScheduleItem.Lesson, isActive: Boolean) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(text = "${lesson.startTime} - ${lesson.endTime}", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "${lesson.startTime} - ${lesson.endTime}",
+                    style = MaterialTheme.typography.labelLarge
+                )
                 Text(text = lesson.type, style = MaterialTheme.typography.labelMedium)
             }
 
@@ -69,7 +73,11 @@ fun LessonCard(lesson: ScheduleItem.Lesson, isActive: Boolean) {
 
             // Аудитория и преподаватель
             Text(text = lesson.auditory, style = MaterialTheme.typography.bodyMedium)
-            Text(text = lesson.teacher, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = lesson.teacher,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -77,7 +85,8 @@ fun LessonCard(lesson: ScheduleItem.Lesson, isActive: Boolean) {
 @Composable
 fun BreakCard(breakItem: ScheduleItem.Break, isActive: Boolean) {
     val durationMinutes = Duration.between(breakItem.startTime, breakItem.endTime).toMinutes()
-    val textColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val textColor =
+        if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = Modifier
@@ -86,12 +95,16 @@ fun BreakCard(breakItem: ScheduleItem.Break, isActive: Boolean) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Divider(modifier = Modifier.weight(1f).padding(end = 8.dp))
+        Divider(modifier = Modifier
+            .weight(1f)
+            .padding(end = 8.dp))
         Text(
             text = "Перерыв $durationMinutes мин",
             color = textColor,
             style = MaterialTheme.typography.labelMedium
         )
-        Divider(modifier = Modifier.weight(1f).padding(start = 8.dp))
+        Divider(modifier = Modifier
+            .weight(1f)
+            .padding(start = 8.dp))
     }
 }

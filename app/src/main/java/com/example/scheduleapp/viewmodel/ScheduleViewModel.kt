@@ -23,6 +23,7 @@ sealed interface ScheduleState {
         val settings: UserSettings,
         val isTodaySelected: Boolean // для подсветки текущего занятия только не сегодня
     ) : ScheduleState
+
     data class Error(val message: String) : ScheduleState
 }
 
@@ -57,7 +58,8 @@ class ScheduleViewModel : ViewModel() {
                 updateSuccessState() // Вызываем пересчет UI
             } catch (e: Exception) {
                 // Если пропал интернет или другая ошибка — ловим её
-                _state.value = ScheduleState.Error(e.localizedMessage ?: "Произошла неизвестная ошибка")
+                _state.value =
+                    ScheduleState.Error(e.localizedMessage ?: "Произошла неизвестная ошибка")
             }
         }
     }
@@ -86,7 +88,9 @@ class ScheduleViewModel : ViewModel() {
         val dayTabs = (0..6).map { index ->
             val currentLocalDate = weekStartDate.plusDays(index.toLong())
             val apiDateStr = currentLocalDate.toString()
-            val shortDate = "${currentLocalDate.dayOfMonth.toString().padStart(2, '0')}.${currentLocalDate.monthValue.toString().padStart(2, '0')}"
+            val shortDate = "${
+                currentLocalDate.dayOfMonth.toString().padStart(2, '0')
+            }.${currentLocalDate.monthValue.toString().padStart(2, '0')}"
 
             val dayName = when (index + 1) {
                 1 -> "Пн"; 2 -> "Вт"; 3 -> "Ср"; 4 -> "Чт"
