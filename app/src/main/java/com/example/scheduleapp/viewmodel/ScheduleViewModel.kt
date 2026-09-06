@@ -146,5 +146,18 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
             settings = currentSettings,
             isTodaySelected = isTodaySelected // <-- Передаем флаг экрану
         )
+
+    }
+
+    fun nextWeek() {
+        val currentDate = java.time.LocalDate.parse(currentSelectedDate)
+        currentSelectedDate = currentDate.plusWeeks(1).toString()
+        fetchSchedule(forceRefresh = false) // Пробуем загрузить из БД или сети
+    }
+
+    fun previousWeek() {
+        val currentDate = java.time.LocalDate.parse(currentSelectedDate)
+        currentSelectedDate = currentDate.minusWeeks(1).toString()
+        fetchSchedule(forceRefresh = false)
     }
 }

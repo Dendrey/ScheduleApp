@@ -99,6 +99,13 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                             isTodaySelected = currentState.isTodaySelected
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Button(onClick = { viewModel.previousWeek() }) { Text("<- Пред. неделя") }
+                        Button(onClick = { viewModel.nextWeek() }) { Text("След. неделя ->") }
+                    }
                 }
             }
         }

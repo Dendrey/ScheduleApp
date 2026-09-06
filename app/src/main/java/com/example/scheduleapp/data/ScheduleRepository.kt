@@ -1,6 +1,7 @@
 package com.example.scheduleapp.data
 
 import android.content.Context
+import com.example.scheduleapp.data.utils.ONE_DAY_IN_MILLIS
 import kotlinx.serialization.json.Json
 import okhttp3.internal.userAgent
 import java.time.LocalDate
@@ -13,8 +14,7 @@ class ScheduleRepository(context: Context) {
 
     // Проверка: нужно ли автоматически обновлять данные (прошел 1 день)
     fun isCacheExpired(lastUpdated: Long): Boolean {
-        val oneDayInMillis = 24 * 60 * 60 * 1000L
-        val timeToExpire = oneDayInMillis * currentSettings.refreshPeriodDays
+        val timeToExpire = ONE_DAY_IN_MILLIS * currentSettings.refreshPeriodDays
         return (System.currentTimeMillis() - lastUpdated) > timeToExpire
     }
 
@@ -52,8 +52,8 @@ class ScheduleRepository(context: Context) {
                 )
 
                 // Очищаем старый кэш (старше xxx дней) для экономии места
-                val oldEnough = System.currentTimeMillis() - (currentSettings.cachedDaysNumber * 24 * 60 * 60 * 1000)
-                dao.clearOldSchedules(oldEnough)
+                val cacheThresholdMs = currentSettings.cachedDaysNumber * ONE_DAY_IN_MILLIS
+                val oldEnough = System.currentTimeMillis() - cacheThresholdMs
 
                 return Pair(response, null)
             } catch (e: Exception) {
