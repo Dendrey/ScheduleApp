@@ -160,4 +160,9 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         currentSelectedDate = currentDate.minusWeeks(1).toString()
         fetchSchedule(forceRefresh = false)
     }
+
+    // Вызывается пользователем при свайпе вниз
+    fun refreshSchedule() {
+        fetchSchedule(forceRefresh = true)
+    }
 }

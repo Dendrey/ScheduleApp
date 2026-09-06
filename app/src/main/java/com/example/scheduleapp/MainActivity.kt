@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,38 +76,47 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
 
                 is ScheduleState.Success -> {
                     // Весь UI строится из готовых блоков!
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    PullToRefreshBox(
+                        isRefreshing = currentState.isRefreshing,
+                        onRefresh = { viewModel.refreshSchedule() },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
 
-                        // Шапка берет готовые табы.
-                        // А благодаря settings, мы можем решать, показывать ли даты (07.09) под "Пн"
-                        WeekHeader(
-                            days = currentState.dayTabs,
-                            showDates = currentState.settings.showDatesUnderDays,
-                            onDaySelected = { clickedTab ->
-                                viewModel.selectDate(clickedTab.fullDateString)
+                            // Шапка берет готовые табы.
+                            // А благодаря settings, мы можем решать, показывать ли даты (07.09) под "Пн"
+                            WeekHeader(
+                                days = currentState.dayTabs,
+                                showDates = currentState.settings.showDatesUnderDays,
+                                onDaySelected = { clickedTab ->
+                                    viewModel.selectDate(clickedTab.fullDateString)
+                                }
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                thickness = 1.dp
+                            )
+
+                            val currentTime =
+                                java.time.LocalTime.now() // В будущем тоже вынесем во ViewModel таймер
+
+                            // Список пар просто принимает готовый currentDayItems
+                            ScheduleList(
+                                scheduleItems = currentState.currentDayItems,
+                                currentTime = currentTime,
+                                isTodaySelected = currentState.isTodaySelected
+                            )
+                        }
+                        if (currentState.settings.showWeekButtons) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .align(Alignment.BottomCenter),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Button(onClick = { viewModel.previousWeek() }) { Text("<- Пред. неделя") }
+                                Button(onClick = { viewModel.nextWeek() }) { Text("След. неделя ->") }
                             }
-                        )
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-
-                        val currentTime =
-                            java.time.LocalTime.now() // В будущем тоже вынесем во ViewModel таймер
-
-                        // Список пар просто принимает готовый currentDayItems
-                        ScheduleList(
-                            scheduleItems = currentState.currentDayItems,
-                            currentTime = currentTime,
-                            isTodaySelected = currentState.isTodaySelected
-                        )
-                    }
-                    if (currentState.settings.showWeekButtons) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .align(Alignment.BottomCenter),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Button(onClick = { viewModel.previousWeek() }) { Text("<- Пред. неделя") }
-                            Button(onClick = { viewModel.nextWeek() }) { Text("След. неделя ->") }
                         }
                     }
                 }
