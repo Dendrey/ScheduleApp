@@ -1,4 +1,4 @@
-package com.example.scheduleapp // Не забудьте ваш пакет
+package com.example.scheduleapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,8 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scheduleapp.ui.ScheduleList
-import com.example.scheduleapp.ui.WeekHeader
-import com.example.scheduleapp.ui.theme.ScheduleAppTheme // Замените на свою тему
+import com.example.scheduleapp.ui.components.WeekHeader
+import com.example.scheduleapp.ui.theme.ScheduleAppTheme // Тема приложения
 import com.example.scheduleapp.viewmodel.ScheduleState
 import com.example.scheduleapp.viewmodel.ScheduleViewModel
 
@@ -75,7 +75,6 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                 }
 
                 is ScheduleState.Success -> {
-                    // Весь UI строится из готовых блоков!
                     PullToRefreshBox(
                         isRefreshing = currentState.isRefreshing,
                         onRefresh = { viewModel.refreshSchedule() },

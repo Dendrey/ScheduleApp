@@ -5,6 +5,13 @@ import androidx.annotation.RequiresApi
 import com.example.scheduleapp.data.Lesson as DataLesson
 import java.time.LocalTime
 
+data class DayTabModel(
+    val dayName: String,         // "Пн"
+    val dateText: String,        // "07.09"
+    val fullDateString: String,  // "2026-09-07" (для API)
+    val isSelected: Boolean      // Выбрана ли сейчас эта кнопка
+)
+
 // Описываем элементы списка: это может быть либо Пара, либо Перерыв
 sealed interface ScheduleItem {
     val startTime: LocalTime
