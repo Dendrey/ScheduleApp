@@ -64,4 +64,6 @@ dependencies {
     implementation(libs.androidx.room3.runtime)
     implementation(libs.androidx.room3.ktx)
     ksp(libs.room3.compiler)
+
+    implementation(libs.kizitonwose.calendar)
 }
