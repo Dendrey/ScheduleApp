@@ -2,21 +2,19 @@ package com.example.scheduleapp.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.scheduleapp.data.Network
 import com.example.scheduleapp.data.ScheduleRepository
-import com.example.scheduleapp.data.ScheduleResponse
 import com.example.scheduleapp.data.UserSettings
 import com.example.scheduleapp.ui.DayTabModel
 import com.example.scheduleapp.ui.ScheduleItem
 import com.example.scheduleapp.ui.mapToScheduleItems
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -39,130 +37,112 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
 
     private val repository = ScheduleRepository(application)
 
-    // Внутренняя переменная, которую можем менять только мы внутри ViewModel
-    private val _state = MutableStateFlow<ScheduleState>(ScheduleState.Loading)
+    // 1. Параметры UI (источник намерений пользователя)
+    private val selectedDate = MutableStateFlow(LocalDate.now())
+    private val isRefreshing = MutableStateFlow(false)
 
-    // Публичная переменная, которую будет "читать" наш UI (экран)
-    val state: StateFlow<ScheduleState> = _state.asStateFlow()
-
-    // Канал для разовых событий (показ всплывающих ошибок без перекрытия экрана)
+    // 2. Одноразовые сообщения (ошибки сети при имеющемся кэше)
     private val _userMessage = MutableSharedFlow<String>()
-    val userMessage: SharedFlow<String> = _userMessage.asSharedFlow()
+    val userMessage = _userMessage.asSharedFlow()
 
-    // Имитируем хранилище настроек (позже заменим на DataStore)
-    private var currentSettings = UserSettings()
+    // 3. Главный реактивный поток состояния экрана (UiState)
+    val state: StateFlow<ScheduleState> = combine(
+        selectedDate,
+        isRefreshing
+    ) { date, refreshing ->
+        // Этот блок срабатывает КАЖДЫЙ РАЗ, когда меняется date или refreshing
+        buildUiState(date, refreshing)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ScheduleState.Loading
+    )
 
-    // Внутренние переменные для хранения последних скачанных данных
-    private var lastResponse: ScheduleResponse? = null
-    private var currentSelectedDate: String = LocalDate.now().toString()
+    // --- Пользовательские действия (Intent) ---
 
-    // Функция для загрузки данных
-    fun fetchSchedule(forceRefresh: Boolean = false) {
-        // viewModelScope.launch запускает процесс в фоне, чтобы не заморозить экран
-        viewModelScope.launch {
-            // Если это не свайп и у нас еще ничего не загружено — показываем общий Loading
-            if (_state.value !is ScheduleState.Success) {
-                _state.value = ScheduleState.Loading
-            } else if (forceRefresh) {
-                // Если это свайп, включаем индикатор свайпа
-                val current = _state.value as ScheduleState.Success
-                _state.value = current.copy(isRefreshing = true)
-            }
-
-            val (response, errorMsg) = repository.getSchedule(
-                groupId = currentSettings.groupId,
-                date = currentSelectedDate,
-                forceRefresh = forceRefresh
-            )
-
-            // Если пришла ошибка сети, но у нас есть сохраненные данные — слаем всплывашку
-            if (errorMsg != null) {
-                _userMessage.emit(errorMsg)
-            }
-
-            if (response != null) {
-                lastResponse = response
-                updateSuccessState()
-            } else if (_state.value !is ScheduleState.Success) {
-                _state.value = ScheduleState.Error(errorMsg ?: "Ошибка загрузки")
-            }
-        }
-    }
-
-    // Новая функция: пользователь кликнул на другой день в верхней панели
-    fun selectDate(dateStr: String) {
-        currentSelectedDate = dateStr
-        fetchSchedule(forceRefresh = false)
-    }
-
-    // Вся та страшная логика, которая раньше была в MainActivity, теперь живет здесь!
-    private fun updateSuccessState() {
-        val response = lastResponse ?: return
-
-        // 1. Парсим начало недели
-        val startDateStr = response.week.dateStart.replace(".", "-")
-        val weekStartDate = try {
-            LocalDate.parse(startDateStr)
-        } catch (e: Exception) {
-            LocalDate.now()
-        }
-
-        val serverDaysMap = response.days.associateBy { it.date }
-
-        // 2. Строим 7 дней для верхней панели
-        val dayTabs = (0..6).map { index ->
-            val currentLocalDate = weekStartDate.plusDays(index.toLong())
-            val apiDateStr = currentLocalDate.toString()
-            val shortDate = "${
-                currentLocalDate.dayOfMonth.toString().padStart(2, '0')
-            }.${currentLocalDate.monthValue.toString().padStart(2, '0')}"
-
-            val dayName = when (index + 1) {
-                1 -> "Пн"; 2 -> "Вт"; 3 -> "Ср"; 4 -> "Чт"
-                5 -> "Пт"; 6 -> "Сб"; 7 -> "Вс"; else -> ""
-            }
-
-            DayTabModel(
-                dayName = dayName,
-                dateText = shortDate,
-                fullDateString = apiDateStr,
-                isSelected = (apiDateStr == currentSelectedDate)
-            )
-        }
-
-        // 3. Достаем пары только для выбранного дня и генерируем элементы UI (пары + перерывы)
-        val selectedDayData = serverDaysMap[currentSelectedDate]
-        val rawLessons = selectedDayData?.lessons ?: emptyList()
-        val uiItems = mapToScheduleItems(rawLessons) // Ваша функция генерации
-
-        // Проверяем, совпадает ли выбранный пользователем день с реальным "сегодня"
-        val todayStr = LocalDate.now().toString()
-        val isTodaySelected = (currentSelectedDate == todayStr)
-
-        // 4. Отправляем всё это на экран!
-        _state.value = ScheduleState.Success(
-            dayTabs = dayTabs,
-            currentDayItems = uiItems,
-            settings = currentSettings,
-            isTodaySelected = isTodaySelected // <-- Передаем флаг экрану
-        )
-
+    fun selectDate(date: LocalDate) {
+        selectedDate.value = date
     }
 
     fun nextWeek() {
-        val currentDate = java.time.LocalDate.parse(currentSelectedDate)
-        currentSelectedDate = currentDate.plusWeeks(1).toString()
-        fetchSchedule(forceRefresh = false) // Пробуем загрузить из БД или сети
+        selectedDate.value = selectedDate.value.plusWeeks(1)
     }
 
     fun previousWeek() {
-        val currentDate = java.time.LocalDate.parse(currentSelectedDate)
-        currentSelectedDate = currentDate.minusWeeks(1).toString()
-        fetchSchedule(forceRefresh = false)
+        selectedDate.value = selectedDate.value.minusWeeks(1)
     }
 
-    // Вызывается пользователем при свайпе вниз
     fun refreshSchedule() {
-        fetchSchedule(forceRefresh = true)
+        viewModelScope.launch {
+            isRefreshing.value = true
+            fetchData(forceRefresh = true)
+            isRefreshing.value = false
+        }
+    }
+
+    // --- Внутренняя бизнес-логика ---
+
+    private suspend fun buildUiState(
+        currentDate: LocalDate,
+        refreshing: Boolean
+    ): ScheduleState {
+        // 1. Запрашиваем данные у репозитория (он сам решит: брать из Room или Сети)
+        val (response, errorMsg) = repository.getSchedule(
+            groupId = "44964", // TODO: брать из UserSettings
+            date = currentDate.toString(),
+            forceRefresh = false
+        )
+
+        if (errorMsg != null) {
+            _userMessage.emit(errorMsg)
+        }
+
+        if (response == null) {
+            return ScheduleState.Error(errorMsg ?: "Не удалось загрузить расписание")
+        }
+
+        // 2. Строим 7 дней недели для шапки
+        val weekStartDate = try {
+            LocalDate.parse(response.week.dateStart.replace(".", "-"))
+        } catch (e: Exception) {
+            currentDate
+        }
+
+        val dayTabs = (0..6).map { index ->
+            val tabDate = weekStartDate.plusDays(index.toLong())
+            DayTabModel(
+                dayName = getDayName(tabDate.dayOfWeek.value),
+                dateText = "${tabDate.dayOfMonth.toString().padStart(2, '0')}.${tabDate.monthValue.toString().padStart(2, '0')}",
+                date = tabDate,
+                isSelected = (tabDate == currentDate)
+            )
+        }
+
+        // 3. Достаем пары для ТЕКУЩЕЙ выбранной даты
+        val serverDaysMap = response.days.associateBy { it.date }
+        val selectedDayLessons = serverDaysMap[currentDate.toString()]?.lessons ?: emptyList()
+        val uiItems = mapToScheduleItems(selectedDayLessons)
+
+        // 4. Возвращаем ГОТОВОЕ состояние для Compose
+        return ScheduleState.Success(
+            dayTabs = dayTabs,
+            currentDayItems = uiItems,
+            settings = UserSettings(),
+            isTodaySelected = (currentDate == LocalDate.now()),
+            isRefreshing = refreshing
+        )
+    }
+
+    private fun getDayName(dayOfWeek: Int): String = when (dayOfWeek) {
+        1 -> "Пн"; 2 -> "Вт"; 3 -> "Ср"; 4 -> "Чт"; 5 -> "Пт"; 6 -> "Сб"; 7 -> "Вс"; else -> ""
+    }
+
+    private suspend fun fetchData(forceRefresh: Boolean) {
+        val (response, errorMsg) = repository.getSchedule(
+            groupId = "44964",
+            date = selectedDate.value.toString(),
+            forceRefresh = forceRefresh
+        )
+        if (errorMsg != null) _userMessage.emit(errorMsg)
     }
 }

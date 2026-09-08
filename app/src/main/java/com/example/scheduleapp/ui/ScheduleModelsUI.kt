@@ -2,13 +2,14 @@ package com.example.scheduleapp.ui
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import java.time.LocalDate
 import com.example.scheduleapp.data.Lesson as DataLesson
 import java.time.LocalTime
 
 data class DayTabModel(
     val dayName: String,         // "Пн"
     val dateText: String,        // "07.09"
-    val fullDateString: String,  // "2026-09-07" (для API)
+    val date: LocalDate,  //  (для API)
     val isSelected: Boolean      // Выбрана ли сейчас эта кнопка
 )
 

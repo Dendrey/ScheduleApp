@@ -47,7 +47,6 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
 
     // Больше никаких дат здесь! Вызываем просто fetchSchedule (группа берется из настроек внутри)
     LaunchedEffect(Unit) {
-        viewModel.fetchSchedule(forceRefresh = false) // Авто-проверка при запуске
 
         viewModel.userMessage.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -88,7 +87,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel()) {
                                 days = currentState.dayTabs,
                                 showDates = currentState.settings.showDatesUnderDays,
                                 onDaySelected = { clickedTab ->
-                                    viewModel.selectDate(clickedTab.fullDateString)
+                                    viewModel.selectDate(clickedTab.date)
                                 }
                             )
 
