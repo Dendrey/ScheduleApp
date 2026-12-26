@@ -1,9 +1,9 @@
 [versions]
 # Сборка и язык
 agp = "9.0.1"
-kotlin = "2.0.21"
+kotlin = "2.3.0"
 # KSP должен соответствовать версии Kotlin (формат <kotlin>-<revision>, проверять при обновлении Kotlin)
-ksp = "2.0.21-1.0.28"
+ksp = "2.3.15"
 coreKtx = "1.17.0"
 
 # Jetpack Compose и Lifecycle

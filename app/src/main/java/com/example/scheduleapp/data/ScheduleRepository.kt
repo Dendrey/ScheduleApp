@@ -1,3 +1,4 @@
+
 package com.example.scheduleapp.data
 
 import android.content.Context
@@ -6,12 +7,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import okhttp3.internal.userAgent
 import java.time.LocalDate
 
+data class ScheduleResult(
+    val response: ScheduleResponse?,
+    val errorMessage: String? = null,
+    val isFromCache: Boolean = false,
+    val cachedAtMillis: Long? = null
+)
+
 class ScheduleRepository(context: Context) {
+
     private val dao = AppDatabase.getDatabase(context).scheduleDao()
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+    }
 
     private var currentSettings = UserSettings()
 
@@ -23,7 +33,8 @@ class ScheduleRepository(context: Context) {
         groupId: String,
         date: String,
         forceRefresh: Boolean = false
-    ): Pair<ScheduleResponse?, String?> {
+    ): ScheduleResult {
+
         val monday = getMondayOfWeek(date)
         val cachedEntity = dao.getScheduleForWeek(monday)
 
@@ -31,34 +42,54 @@ class ScheduleRepository(context: Context) {
                 cachedEntity == null ||
                 isCacheExpired(cachedEntity.lastUpdatedTimestamp)
 
-        var errorMessage: String? = null
-
         if (shouldFetchRemote) {
             val remoteResult = fetchAndSaveWeek(groupId, date, monday)
+
             if (remoteResult.isSuccess) {
-                // В фоне запускаем тихую предзагрузку на 2 недели вперед
+                // Тихая предзагрузка следующих двух недель
                 CoroutineScope(Dispatchers.IO).launch {
                     prefetchNextWeeks(groupId, date, weeksToPrefetch = 2)
                 }
-                return Pair(remoteResult.getOrNull(), null)
-            } else {
-                errorMessage = "Не удалось обновить расписание. Показаны сохраненные данные."
+
+                return ScheduleResult(
+                    response = remoteResult.getOrNull(),
+                    isFromCache = false,
+                    cachedAtMillis = System.currentTimeMillis()
+                )
             }
+
+            // При ошибке сети используем кэш, даже если он устарел
+            if (cachedEntity != null) {
+                return ScheduleResult(
+                    response = json.decodeFromString<ScheduleResponse>(
+                        cachedEntity.jsonContent
+                    ),
+                    errorMessage = "Не удалось обновить расписание. Показаны сохраненные данные.",
+                    isFromCache = true,
+                    cachedAtMillis = cachedEntity.lastUpdatedTimestamp
+                )
+            }
+
+            return ScheduleResult(
+                response = null,
+                errorMessage = "Нет сохраненных данных и отсутствует подключение к сети."
+            )
         }
 
-        // Если сеть не требовалась или произошла ошибка — отдаем данные из кэша
-        return if (cachedEntity != null) {
-            val parsedResponse = json.decodeFromString<ScheduleResponse>(cachedEntity.jsonContent)
-            Pair(parsedResponse, errorMessage)
-        } else {
-            Pair(null, errorMessage ?: "Нет сохраненных данных и отсутствует подключение к сети.")
-        }
+        // Сеть не потребовалась — возвращаем кэш
+        return ScheduleResult(
+            response = json.decodeFromString<ScheduleResponse>(
+                cachedEntity!!.jsonContent
+            ),
+            isFromCache = true,
+            cachedAtMillis = cachedEntity.lastUpdatedTimestamp
+        )
     }
 
     // --- ПРИВАТНЫЕ ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
 
     /**
-     * Загружает расписание с сервера, сохраняет в БД и очищает устаревшие записи.
+     * Загружает расписание с сервера, сохраняет в БД.
      */
     private suspend fun fetchAndSaveWeek(
         groupId: String,
@@ -67,7 +98,10 @@ class ScheduleRepository(context: Context) {
     ): Result<ScheduleResponse> {
         return try {
             val response = Network.api.getSchedule(groupId, date)
-            val jsonString = json.encodeToString(ScheduleResponse.serializer(), response)
+            val jsonString = json.encodeToString(
+                ScheduleResponse.serializer(),
+                response
+            )
 
             dao.insertSchedule(
                 WeeklyScheduleEntity(
@@ -85,7 +119,7 @@ class ScheduleRepository(context: Context) {
     }
 
     /**
-     * Фоновая предзагрузка следующих недель (не выбрасывает ошибок пользователю)
+     * Фоновая предзагрузка следующих недель.
      */
     private suspend fun prefetchNextWeeks(
         groupId: String,
@@ -100,6 +134,7 @@ class ScheduleRepository(context: Context) {
             val monday = getMondayOfWeek(nextDateStr)
 
             val cached = dao.getScheduleForWeek(monday)
+
             if (cached == null || isCacheExpired(cached.lastUpdatedTimestamp)) {
                 fetchAndSaveWeek(groupId, nextDateStr, monday)
             }
@@ -107,21 +142,28 @@ class ScheduleRepository(context: Context) {
     }
 
     /**
-     * Удаляет из БД записи старше заданного в настройках количества дней.
+     * Удаляет записи старше заданного количества дней.
      */
     private suspend fun clearOldCache() {
-        val cacheThresholdMs = currentSettings.cachedDaysNumber * ONE_DAY_IN_MILLIS
+        val cacheThresholdMs =
+            currentSettings.cachedDaysNumber * ONE_DAY_IN_MILLIS
+
         val oldEnough = System.currentTimeMillis() - cacheThresholdMs
         dao.clearOldSchedules(oldEnough)
     }
 
     private fun getMondayOfWeek(dateStr: String): String {
         val localDate = LocalDate.parse(dateStr)
-        return localDate.minusDays((localDate.dayOfWeek.value - 1).toLong()).toString()
+
+        return localDate.minusDays(
+            (localDate.dayOfWeek.value - 1).toLong()
+        ).toString()
     }
 
     fun isCacheExpired(lastUpdated: Long): Boolean {
-        val timeToExpire = ONE_DAY_IN_MILLIS * currentSettings.refreshPeriodDays
+        val timeToExpire =
+            ONE_DAY_IN_MILLIS * currentSettings.refreshPeriodDays
+
         return (System.currentTimeMillis() - lastUpdated) > timeToExpire
     }
 }
