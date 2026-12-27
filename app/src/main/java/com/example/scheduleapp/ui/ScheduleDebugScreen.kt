@@ -1,4 +1,4 @@
-package com.example.scheduleapp.ui.schedule
+package com.example.scheduleapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

@@ -53,6 +53,7 @@
   - `observeWeek(groupId: Int, weekStart: String)` -> `Flow<WeekCacheEntity?>`
   - `upsertWeek(entity: WeekCacheEntity)` -> `Unit` (`suspend`)
   - `deleteOlderThan(cutoffMillis: Long)` -> `Int` (или `Unit`, `suspend`)
+  - `getWeek(groupId: Int, weekStart: String)` -> `WeekCacheEntity`  Для проверки TTL и предзагрузки нужен одноразовый suspend-запрос без подписки на поток
 
 # `abstract class ScheduleDatabase`
 - Файл: `data/local/ScheduleDatabase.kt`
@@ -63,22 +64,49 @@
   - `weekCacheDao()` -> `WeekCacheDao` (абстрактный, реализацию генерирует Room).
 
 # `interface ScheduleRepository`
-- Файл: `domain/ScheduleRepository.kt`
-- Суть: полный контракт работы с расписанием (наблюдение, обновление, предзагрузка).
-- Методы:
-  - `observeWeek(groupId: Int, weekStart: String)` -> `Flow<WeekCacheEntity?>`
-  - `refreshWeek(groupId: Int, date: String)` -> `Result<Unit>`
-  - `prefetchWeek(groupId: Int, date: String)` -> `Unit` (тихий прогрев кэша)
+* **Файл:** `domain/ScheduleRepository.kt`
+* **Суть:** контракт работы с расписанием в offline-first режиме — подписка на изменения кэша, загрузка с учётом свежести и фоновая предзагрузка.
+* **Зачем:** дать `ViewModel` единую границу без привязки к `OfflineFirstScheduleRepository`, `rawJson` и правилам TTL.
+* **Поля:** нет.
+* **Методы:**
+  * `observeWeek(groupId: Int, weekStart: String)` -> `Flow<WeekCacheEntity?>` (реактивный поток из Room как источник правды, если нужно обновлять экран при фоновых записях)
+  * `getWeek(groupId: Int, date: String, forceRefresh: Boolean = false)` -> `WeekLoadResult<WeekCacheEntity>` (проверка давности, запрос в сеть при необходимости, статус `ACTUAL` / `EXPIRED` / `NOT_EXIST`, данные и признак пустой недели)
+  * `prefetchNextWeeks(groupId: Int, startDateIso: String)` -> `Unit` (прогрев следующих недель; число недель берётся из `CacheSettings.prefetchWeeksCount`, без дублирования константы в сигнатуре)
+
+
 
 # `class OfflineFirstScheduleRepository`
-- Файл: `data/repository/OfflineFirstScheduleRepository.kt`
-- Доп. приватные поля (конструктор):
-  - `private val maxCachedWeeksPerGroup: Int = 6`
-- Логика при `refreshWeek`:
-  1. Запросить сеть через `remoteSource.fetchWeek(...)`.
-  2. При успехе записать `WeekCacheEntity`, подрезать хвост старше `maxCacheAgeDays`.
-  3. При ошибке вернуть `Result.failure`, не трогая существующие строки.
 
+* **Файл:** `data/repository/OfflineFirstScheduleRepository.kt`
+* **Суть:** реализация `ScheduleRepository`, которая сама решает, когда идти в сеть, сохраняет снапшоты в Room и не роняет офлайн-сценарий при ошибках сети.
+
+
+* **Конструктор / приватные поля:**
+  * `private val remoteSource: ScheduleRemoteSource`
+  * `private val cacheDao: WeekCacheDao`
+  * `private val json: Json`
+  * `private val settings: CacheSettings = CacheSettings()`
+  * `private val clockMillis: () -> Long = System::currentTimeMillis`
+
+
+* **Логика `getWeek`:**
+1. Приводит `date` к понедельнику (`mondayOfWeek`) и сверяет `fetchedAtMillis` с `settings.refreshPeriodDays`.
+2. Если кэш свежий и `forceRefresh == false` — возвращает `ACTUAL` и сохранённую запись (с проверкой, не пустая ли неделя).
+3. Иначе запрашивает сеть по понедельнику, при успехе делает `upsertWeek` и чистит записи старше `settings.maxCacheAgeDays`, возвращая `ACTUAL`.
+4. При ошибке сети: если кэш есть — не затирает его и возвращает `EXPIRED` с данными; если кэша нет — возвращает `NOT_EXIST`.
+
+
+* **Внутренние методы:**
+* `private suspend fun prefetchWeek(groupId: Int, monday: String)` — тихий прогрев одной недели с подавлением ошибок.
+
+# `data class WeekLoadResult<T>`
+* **Файл**: `domain/WeekLoadResult.kt`
+* **Суть:** шаблонный класс выдачи расписания
+* **Поля:**
+  * `val status: WeekCacheStatus` -- статус кеша
+  * `val data: T?` -- сами данные
+  * `val isEmptyCache: Boolean = false` -- является ли строка данных в базе пустой (на всякий случай)
+  * `val error: Throwable? = null` -- ошибка (при наличии) для соотвествующего уведомления 
 
 
 # `data class CacheSettings`
@@ -86,8 +114,9 @@
 - Суть: параметры политики кэша без расчётов.
 - Зачем: хранить пороги жизни и обновления в одном месте.
 - Публичные поля:
-  - `maxCacheAgeDays: Int = 30`
-  - `refreshPeriodDays: Int = 1`
+  - `maxCacheAgeDays: Int` -- время хранения кеша
+  - `refreshPeriodDays: Int` -- частота обновления кеша на актуальный период
+  - `val prefetchWeeksCount: Int` -- размер "актуального периода" который поддерживается регулярными обновлениями кеша
 - Методы: нет.
 
 # `core/DateUtils.kt`
@@ -95,7 +124,8 @@
 - Суть: общие чистые функции работы с датами.
 - Зачем: нормализовать любую дату к понедельнику недели для ключей и сравнений.
 - Функции:
-  - `mondayOfWeek(dateIso: String)` -> `String`
+  - `mondayOfWeek(dateIso: String)` -> `String` — перобразует день в начало соотвестующей недели
+  - `addWeeks(dateIso: String, weeks: Int)` -> `String` — как предыдущая, но плюс сдвиг на несколько недель.
 
 ---
 

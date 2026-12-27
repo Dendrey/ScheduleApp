@@ -16,8 +16,8 @@ import com.example.scheduleapp.data.local.ScheduleDatabase
 import com.example.scheduleapp.data.remote.RetrofitScheduleRemoteSource
 import com.example.scheduleapp.data.remote.RuzApiService
 import com.example.scheduleapp.data.repository.OfflineFirstScheduleRepository
-import com.example.scheduleapp.ui.schedule.ScheduleDebugScreen
-import com.example.scheduleapp.ui.schedule.ScheduleViewModel
+import com.example.scheduleapp.ui.ScheduleDebugScreen
+import com.example.scheduleapp.ui.ScheduleViewModel
 import com.example.scheduleapp.ui.theme.ScheduleAppTheme
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
