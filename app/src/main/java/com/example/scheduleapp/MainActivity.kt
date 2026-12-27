@@ -7,41 +7,70 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.Room
+import com.example.scheduleapp.data.local.ScheduleDatabase
+import com.example.scheduleapp.data.remote.RetrofitScheduleRemoteSource
+import com.example.scheduleapp.data.remote.RuzApiService
+import com.example.scheduleapp.data.repository.OfflineFirstScheduleRepository
+import com.example.scheduleapp.ui.schedule.ScheduleDebugScreen
+import com.example.scheduleapp.ui.schedule.ScheduleViewModel
 import com.example.scheduleapp.ui.theme.ScheduleAppTheme
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val db = Room.databaseBuilder(
+            applicationContext,
+            ScheduleDatabase::class.java,
+            "schedule.db"
+        ).build()
+
+        val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
+
+        val retrofit = Retrofit.Builder()
+            .baseUrl("https://ruz.spbstu.ru/")
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+
+        val api = retrofit.create(RuzApiService::class.java)
+        val remoteSource = RetrofitScheduleRemoteSource(api)
+        val repository = OfflineFirstScheduleRepository(
+            remoteSource = remoteSource,
+            cacheDao = db.weekCacheDao(),
+            json = json
+        )
+
+        val viewModelFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return ScheduleViewModel(repository) as T
+            }
+        }
+
         setContent {
             ScheduleAppTheme {
+                val viewModel: ScheduleViewModel = viewModel(factory = viewModelFactory)
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
+                    ScheduleDebugScreen(
+                        viewModel = viewModel,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    ScheduleAppTheme {
-        Greeting("Android")
     }
 }
