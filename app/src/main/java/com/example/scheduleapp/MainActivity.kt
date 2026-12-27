@@ -1,5 +1,6 @@
 package com.example.scheduleapp
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,9 +14,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
 import com.example.scheduleapp.data.local.ScheduleDatabase
+import com.example.scheduleapp.data.local.SimpleSettingsStore
 import com.example.scheduleapp.data.remote.RetrofitScheduleRemoteSource
 import com.example.scheduleapp.data.remote.RuzApiService
 import com.example.scheduleapp.data.repository.OfflineFirstScheduleRepository
+import com.example.scheduleapp.domain.SettingsStore
 import com.example.scheduleapp.ui.ScheduleDebugScreen
 import com.example.scheduleapp.ui.ScheduleViewModel
 import com.example.scheduleapp.ui.theme.ScheduleAppTheme
@@ -24,6 +27,15 @@ import okhttp3.MediaType.Companion.toMediaType
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val settingsStore: SettingsStore by lazy {
+        SimpleSettingsStore(appContext)
+    }
+
+}
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -127,6 +127,47 @@
   - `mondayOfWeek(dateIso: String)` -> `String` — перобразует день в начало соотвестующей недели
   - `addWeeks(dateIso: String, weeks: Int)` -> `String` — как предыдущая, но плюс сдвиг на несколько недель.
 
+
+
+# `data class UserSettings`
+
+* Файл: `domain/UserSettings.kt`
+* Суть: единая сериализуемая модель пользовательских настроек (группа и параметры кэша/предзагрузки, позже сюда же добавятся флаги UI).
+* Зачем: хранить все параметры приложения в одном объекте и не плодить отдельные классы вроде `CacheSettings`.
+* Поля: `groupId: Int = 44964`, `maxCacheAgeDays: Int = 30`, `refreshPeriodDays: Int = 1`, `prefetchWeeksCount: Int = 2`.
+* Методы: нет (стандартные методы `data class` + сериализация через `@Serializable`).
+
+# `interface SettingsStore`
+
+* Файл: `domain/SettingsStore.kt`
+* Суть: минимальный контракт синхронного чтения и обновления `UserSettings`.
+* Зачем: отделить логику приложения от способа хранения — сейчас под ним работает `SharedPreferences + JSON`, позже можно безболезненно подменить на `DataStore` или реактивный вариант.
+* Поля: нет.
+* Методы:
+* `fun get()` -> `UserSettings`
+* `fun update(transform: (UserSettings) -> UserSettings)` -> `Unit`
+
+
+
+# `class SimpleSettingsStore`
+
+* Файл: `data/local/SimpleSettingsStore.kt`
+* Суть: простая реализация `SettingsStore`, сохраняющая весь объект `UserSettings` одной JSON-строкой в `SharedPreferences`.
+* Зачем: быстро получить рабочее сохранение настроек без `DataStore`, `Flow` и ручного перечисления ключей на каждое новое поле.
+* Поля: `prefs: SharedPreferences` (файл `"app_settings"`), `json: Json` (с `ignoreUnknownKeys = true`), константа `KEY_SETTINGS = "user_settings"`.
+* Методы:
+* `override fun get()` -> `UserSettings`
+* `override fun update(transform: (UserSettings) -> UserSettings)` -> `Unit` (с записью через `prefs.edit { putString(...) }`).
+
+
+
+# `class AppContainer`
+
+* Файл: `app/AppContainer.kt`
+* Суть: простой ручной контейнер зависимостей, создающий единственный экземпляр `SettingsStore` на приложение.
+* Зачем: не создавать новое хранилище в каждом экране или `ViewModel` и иметь одну точку, где позже можно заменить `SimpleSettingsStore` на другую реализацию.
+* Поля: `appContext: Context`, `val settingsStore: SettingsStore` (`by lazy { SimpleSettingsStore(appContext) }`).
+* Методы: нет.
 ---
 
 # Словарь

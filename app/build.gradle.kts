@@ -66,4 +66,7 @@ dependencies {
     // Инструменты отладки (только для debug-сборки)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+//    Настройки
+    implementation(libs.androidx.datastore.preferences)
 }
