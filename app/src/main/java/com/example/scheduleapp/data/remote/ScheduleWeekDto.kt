@@ -2,6 +2,10 @@ package com.example.scheduleapp.data.remote
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * @essence модель JSON-ответа RUZ API для расписания недели.
+ * @why десериализация ответа `kotlinx.serialization` на границе сети.
+ */
 @Serializable
 data class ScheduleWeekDto(
     val week: WeekInfoDto,

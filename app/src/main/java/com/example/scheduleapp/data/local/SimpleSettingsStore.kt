@@ -7,7 +7,10 @@ import com.example.scheduleapp.domain.UserSettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import androidx.core.content.edit
-
+/**
+ * @essence простая реализация `SettingsStore`, сохраняющая весь объект `UserSettings` одной JSON-строкой в `SharedPreferences`.
+ * @why быстро получить рабочее сохранение настроек без `DataStore`, `Flow` и ручного перечисления ключей на каждое новое поле.
+ */
 class SimpleSettingsStore(context: Context) : SettingsStore {
     private val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }

@@ -83,9 +83,10 @@
 ## `OfflineFirstScheduleRepository`
 - **Объявление:** `class OfflineFirstScheduleRepository`
 - **Файл:** `data/repository/OfflineFirstScheduleRepository.kt`
+- **Суть:** реализация `ScheduleRepository`, которая сама решает, когда идти в сеть, сохраняет снапшоты в Room и не роняет офлайн-сценарий при ошибках сети.
 - **Функции**:
   - `override fun observeWeek(groupId: Int, weekStart: String): Flow<WeekCacheEntity?>`
-  - `override suspend fun getWeek( groupId: Int, date: String, forceRefresh: Boolean ): WeekLoadResult<WeekCacheEntity>`
+  - `override suspend fun getWeek( groupId: Int, date: String, forceRefresh: Boolean ): WeekLoadResult<WeekCacheEntity>` — * **Логика `getWeek`:** 1. Приводит `date` к понедельнику (`mondayOfWeek`) и сверяет `fetchedAtMillis` с `settings.refreshPeriodDays`.\n 2. Если кэш свежий и `forceRefresh == false` — возвращает `ACTUAL` и сохранённую запись (с проверкой, не пустая ли неделя).\n 3. Иначе запрашивает сеть по понедельнику, при успехе делает `upsertWeek` и чистит записи старше `settings.maxCacheAgeDays`, возвращая `ACTUAL`. 4. При ошибке сети: если кэш есть — не затирает его и возвращает `EXPIRED` с данными; если кэша нет — возвращает `NOT_EXIST`.
   - `override suspend fun prefetchNextWeeks( groupId: Int, startDateIso: String )`
 
 ## `RetrofitScheduleRemoteSource`
@@ -108,7 +109,7 @@
 - **Объявление:** `abstract class ScheduleDatabase`
 - **Файл:** `data/local/ScheduleDatabase.kt`
 - **Функции**:
-  - `abstract fun weekCacheDao(): WeekCacheDao`
+  - `abstract fun weekCacheDao(): WeekCacheDao` — (абстрактный, реализацию генерирует Room).
 
 ## `ScheduleDayDto`
 - **Объявление:** `data class ScheduleDayDto`
@@ -129,10 +130,12 @@
 ## `ScheduleRepository`
 - **Объявление:** `interface ScheduleRepository`
 - **Файл:** `domain/ScheduleRepository.kt`
+- **Суть:** контракт работы с расписанием в offline-first режиме — подписка на изменения кэша, загрузка с учётом свежести и фоновая предзагрузка.
+- **Зачем:** дать `ViewModel` единую границу без привязки к `OfflineFirstScheduleRepository`, `rawJson` и правилам TTL.
 - **Функции**:
-  - `fun observeWeek(groupId: Int, weekStart: String): Flow<WeekCacheEntity?>`
-  - `suspend fun getWeek( groupId: Int, date: String, forceRefresh: Boolean`
-  - `suspend fun prefetchNextWeeks( groupId: Int, startDateIso: String )`
+  - `fun observeWeek(groupId: Int, weekStart: String): Flow<WeekCacheEntity?>` — (реактивный поток из Room как источник правды, если нужно обновлять экран при фоновых записях)
+  - `suspend fun getWeek( groupId: Int, date: String, forceRefresh: Boolean` — (проверка давности, запрос в сеть при необходимости, статус `ACTUAL` / `EXPIRED` / `NOT_EXIST`, данные и признак пустой недели)
+  - `suspend fun prefetchNextWeeks( groupId: Int, startDateIso: String )` — (прогрев следующих недель; число недель берётся из `CacheSettings.prefetchWeeksCount`, без дублирования константы в сигнатуре)
 
 ## `ScheduleUiState`
 - **Объявление:** `data class ScheduleUiState`
@@ -155,6 +158,8 @@
 ## `ScheduleWeekDto`
 - **Объявление:** `data class ScheduleWeekDto`
 - **Файл:** `data/remote/ScheduleWeekDto.kt`
+- **Суть:** модель JSON-ответа RUZ API для расписания недели.
+- **Зачем:** десериализация ответа `kotlinx.serialization` на границе сети.
 - **Поля и свойства:**
   - `val week: WeekInfoDto`
   - `val days: List<ScheduleDayDto>`
@@ -195,9 +200,11 @@
 ## `WeekCacheDao`
 - **Объявление:** `interface WeekCacheDao`
 - **Файл:** `data/local/WeekCacheDao.kt`
+- **Суть:** контракт запросов к таблице кэша недель для Room.
+- **Зачем:** выдавать реактивный поток данных, записывать/обновлять неделю и удалять протухшие записи; реализацию генерирует Room через KSP.
 - **Функции**:
   - `fun observeWeek(groupId: Int, weekStart: String): Flow<WeekCacheEntity?>`
-  - `suspend fun getWeek(groupId: Int, weekStart: String): WeekCacheEntity?`
+  - `suspend fun getWeek(groupId: Int, weekStart: String): WeekCacheEntity?` — Для проверки TTL и предзагрузки нужен одноразовый suspend-запрос без подписки на поток
   - `suspend fun upsertWeek(entity: WeekCacheEntity)`
   - `suspend fun deleteOlderThan(cutoffMillis: Long): Int`
 
@@ -205,10 +212,10 @@
 - **Объявление:** `data class WeekCacheEntity`
 - **Файл:** `data/local/WeekCacheEntity.kt`
 - **Поля и свойства:**
-  - `val groupId: Int`
-  - `val weekStart: String`
-  - `val rawJson: String`
-  - `val fetchedAtMillis: Long`
+  - `val groupId: Int` — ID группы (часть составного ключа).
+  - `val weekStart: String` — начало недели в едином формате (например, `2026-12-07`, часть составного ключа).
+  - `val rawJson: String` — сохранённый JSON ответа (или сериализованный снапшот), чтобы не раздувать схему раньше времени.
+  - `val fetchedAtMillis: Long` — метка времени получения (epoch ms) для строки «обновлено ...».
 
 ## `WeekCacheStatus`
 - **Объявление:** `enum class WeekCacheStatus`

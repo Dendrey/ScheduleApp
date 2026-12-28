@@ -11,7 +11,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-
+/**
+ * @essence реализация `ScheduleRepository`, которая сама решает, когда идти в сеть, сохраняет снапшоты в Room и не роняет офлайн-сценарий при ошибках сети.
+ */
 class OfflineFirstScheduleRepository(
     private val remoteSource: ScheduleRemoteSource,
     private val cacheDao: WeekCacheDao,
@@ -23,6 +25,13 @@ class OfflineFirstScheduleRepository(
     override fun observeWeek(groupId: Int, weekStart: String): Flow<WeekCacheEntity?> =
         cacheDao.observeWeek(groupId = groupId, weekStart = mondayOfWeek(weekStart))
 
+    /**
+     * * **Логика `getWeek`:**
+     * 1. Приводит `date` к понедельнику (`mondayOfWeek`) и сверяет `fetchedAtMillis` с `settings.refreshPeriodDays`.
+     * 2. Если кэш свежий и `forceRefresh == false` — возвращает `ACTUAL` и сохранённую запись (с проверкой, не пустая ли неделя).
+     * 3. Иначе запрашивает сеть по понедельнику, при успехе делает `upsertWeek` и чистит записи старше `settings.maxCacheAgeDays`, возвращая `ACTUAL`.
+     * 4. При ошибке сети: если кэш есть — не затирает его и возвращает `EXPIRED` с данными; если кэша нет — возвращает `NOT_EXIST`.
+     */
     override suspend fun getWeek(
         groupId: Int,
         date: String,

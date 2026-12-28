@@ -5,6 +5,10 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * @essence контракт запросов к таблице кэша недель для Room.
+ * @why выдавать реактивный поток данных, записывать/обновлять неделю и удалять протухшие записи; реализацию генерирует Room через KSP.
+ */
 @Dao
 interface WeekCacheDao {
 
@@ -25,7 +29,7 @@ interface WeekCacheDao {
     LIMIT 1
     """
     )
-    suspend fun getWeek(groupId: Int, weekStart: String): WeekCacheEntity?
+    suspend fun getWeek(groupId: Int, weekStart: String): WeekCacheEntity? // Для проверки TTL и предзагрузки нужен одноразовый suspend-запрос без подписки на поток
 
 
     @Upsert
