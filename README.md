@@ -1,26 +1,3 @@
-# `interface RuzApiService`
-- Файл: `data/remote/RuzApiService.kt`
-- Суть: контракт HTTP API для Retrofit; описывает GET `/api/v1/ruz/scheduler/{groupId}`.
-- Зачем: сказать Retrofit, какой запрос собрать; реализацию генерирует сам Retrofit (`retrofit.create(...)`).
-- Поля: нет.
-- Методы:
-  - `suspend fun getScheduler(groupId: Int, date: String)` -> `ScheduleWeekDto`
-
-# `interface ScheduleRemoteSource`
-- Файл: `domain/ScheduleRemoteSource.kt`
-- Суть: граница сетевого слоя, независимая от Retrofit.
-- Зачем: абстрагировать сеть от репозитория и зафиксировать форму успеха/ошибки.
-- Поля: нет.
-- Методы:
-  - `suspend fun fetchWeek(groupId: Int, date: String)` -> `Result<ScheduleWeekDto>`
-
-# `class RetrofitScheduleRemoteSource`
-- Файл: `data/remote/RetrofitScheduleRemoteSource.kt`
-- Суть: реализация `ScheduleRemoteSource` поверх Retrofit.
-- Зачем: вызвать `RuzApiService` и безопасно обернуть/нормализовать ошибки сети и парсинга.
-- Конструктор / приватные поля:
-  - `private val api: RuzApiService` (реализация генерируется Retrofit).
-- Методы: только из `ScheduleRemoteSource` (в шпаргалке не дублируем).
 
 # `data class ScheduleWeekDto`
 - Файл: `data/remote/ScheduleWeekDto.kt`
@@ -179,6 +156,5 @@
 - **Flow** — холодный асинхронный поток значений; Room переотправляет его при изменении строки в таблице.
 - **RoomDatabase** — абстрактный класс Room, управляющий соединением с SQLite, версиями схемы и выдачей DAO.
 - **KSP** — Kotlin Symbol Processing; кодогенератор, по которому Room собирает реализации DAO и БД без рефлексии.
-
 
 
